@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AuraLuau AI Pro</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.0/marked.min.js"></script>
+
+    <style>
+        :root {
+            --bg-sidebar: #f8f9fa;
+            --bg-chat: #ffffff;
+            --accent-color: #10b981;
+            --text-main: #1f2937;
+            --msg-user: #10b981;
+            --msg-ai: #f3f4f6;
+            --border-color: #e5e7eb;
+        }
+
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background: var(--bg-chat); color: var(--text-main); display: flex; height: 100vh; margin: 0; overflow: hidden;
+        }
+
+        /* PANTALLA DE ACCESO MINIMALISTA PERSISTENTE */
+        .auth-container {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background-color: #ffffff;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+        }
+
+        .auth-box {
+            width: 360px;
+            background: #ffffff;
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 40px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.05);
+            text-align: center;
+        }
+
+        .auth-box h2 { margin-top: 0; font-weight: 700; letter-spacing: -0.5px; }
+        .auth-box input {
+            width: 100%; padding: 12px; margin: 10px 0; background: #f9fafb;
+            border: 1px solid var(--border-color); color: var(--text-main);
+            font-family: inherit; box-sizing: border-box; border-radius: 8px;
+        }
+
+        .auth-box button {
+            width: 100%; padding: 12px; background: var(--accent-color); color: #fff;
+            border: none; font-weight: 600; cursor: pointer; margin-top: 10px; border-radius: 8px;
+        }
+
+        .auth-box p { font-size: 0.85rem; color: #6b7280; margin-top: 20px; cursor: pointer; text-decoration: underline; }
+
+        /* INTERFAZ PRINCIPAL */
+        .app-container { display: none; width: 100%; height: 100vh; }
+
+        .sidebar {
+            width: 290px;
+            background: var(--bg-sidebar);
+            border-right: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            padding: 20px 15px;
+            box-sizing: border-box;
+        }
+
+        .new-chat-btn {
+            background: #ffffff; color: var(--text-main); border: 1px solid var(--border-color);
+            padding: 12px; border-radius: 8px; cursor: pointer; font-weight: 600; font-family: inherit;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05); text-align: left; margin-bottom: 20px;
+        }
+        .new-chat-btn:hover { background: #f3f4f6; }
+
+        .sidebar-menu {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            margin-bottom: 20px;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 15px;
+        }
+
+        .menu-tab {
+            padding: 10px 12px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: #4b5563;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            transition: all 0.2s;
+        }
+        .menu-tab:hover, .menu-tab.active {
+            background: #e5e7eb;
+            color: var(--text-main);
+        }
+
+        .section-panel { flex: 1; overflow-y: auto; display: none; }
+        .section-panel.active { display: block; }
+
+        .history-title { font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px; color: #9ca3af; }
+        
+        .history-item {
+            padding: 10px; border-radius: 8px; cursor: pointer; margin-bottom: 4px;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #4b5563; font-size: 0.9rem;
+        }
+        .history-item:hover, .history-item.active { background: #e5e7eb; color: var(--text-main); font-weight: 500; }
+
+        .ext-card {
+            background: #fff; border: 1px solid var(--border-color); border-radius: 8px;
+            padding: 12px; margin-bottom: 10px; font-size: 0.85rem;
+        }
+        .ext-card h4 { margin: 0 0 5px 0; color: var(--text-main); }
+        .ext-card p { margin: 0 0 10px 0; color: #6b7280; font-size: 0.8rem; }
+        .ext-btn {
+            background: var(--bg-chat); border: 1px solid var(--accent-color); color: var(--accent-color);
+            padding: 4px 8px; border-radius: 4px; cursor: pointer; font-weight: 600;
+        }
+        .ext-btn.installed { background: var(--accent-color); color: #fff; border: none; }
+
+        .config-group { margin-bottom: 20px; font-size: 0.85rem; }
+        .config-group label { display: block; font-weight: 600; margin-bottom: 8px; color: #4b5563; }
+        .config-group select {
+            width: 100%; padding: 10px; border: 1px solid var(--border-color); border-radius: 8px; background: #fff; font-family: inherit; color: var(--text-main); outline: none; box-sizing: border-box;
+        }
+
+        .user-info { padding-top: 15px; border-top: 1px solid var(--border-color); font-size: 0.9rem; display: flex; justify-content: space-between; align-items: center; }
+        .logout-btn { background: transparent; color: #ef4444; border: none; cursor: pointer; font-family: inherit; font-weight: 500; }
+
+        /* CONTENEDOR DE CHAT */
+        .main-content { flex: 1; display: flex; flex-direction: column; height: 100vh; position: relative; background: var(--bg-chat); }
+        .header { padding: 20px 24px; font-weight: 700; font-size: 1.2rem; border-bottom: 1px solid var(--border-color); color: var(--text-main); display: flex; align-items: center; gap: 8px; }
+        .header .dot { width: 8px; height: 8px; background: var(--accent-color); border-radius: 50%; }
+
+        .messages-container { flex: 1; overflow-y: auto; padding: 40px 18% 140px 18%; display: flex; flex-direction: column; gap: 28px; }
+        .msg-wrapper { display: flex; width: 100%; }
+        .msg-wrapper.user-wrapper { justify-content: flex-end; }
+        .msg-wrapper.ai-wrapper { justify-content: flex-start; }
+
+        .msg { padding: 16px 22px; border-radius: 18px; max-width: 85%; word-wrap: break-word; line-height: 1.6; font-size: 1rem; }
+        .user { background: var(--msg-user); color: #ffffff; box-shadow: 0 4px 12px rgba(16, 185, 129, 0.2); }
+        .ai { background: var(--msg-ai); color: var(--text-main); }
+
+        .ai pre { background: #1e1e24 !important; border-radius: 10px; padding: 18px; overflow-x: auto; margin: 15px 0; }
+        .ai code { font-family: 'Consolas', monospace !important; font-size: 0.9rem; color: #f8f8f2 !important; }
+
+        .loading-blink { animation: blink 0.8s infinite alternate; color: #9ca3af; font-weight: 500; }
+        @keyframes blink { from { opacity: 0.4; } to { opacity: 1; } }
+
+        /* SECCIÓN DE ENTRADA Y PREVISUALIZACIÓN */
+        .input-container { position: absolute; bottom: 0; left: 0; right: 0; padding: 30px 18%; background: linear-gradient(transparent, #ffffff 50%); display: flex; flex-direction: column; gap: 8px; }
+        
+        .preview-box { display: none; align-items: center; gap: 10px; background: #f3f4f6; border: 1px solid var(--border-color); padding: 8px 12px; border-radius: 10px; width: fit-content; margin-left: 5px; }
+        .preview-box img { height: 45px; border-radius: 6px; border: 1px solid #d1d5db; object-fit: cover; }
+        .preview-box .close-preview { cursor: pointer; color: #ef4444; font-weight: bold; font-size: 1.1rem; }
+
+        .input-box { display: flex; background: #ffffff; border: 1px solid #d1d5db; border-radius: 16px; padding: 8px 14px; align-items: center; gap: 8px; }
+        .input-box:focus-within { border-color: var(--accent-color); }
+        input { flex: 1; background: transparent; border: none; color: var(--text-main); outline: none; font-family: inherit; font-size: 1rem; padding: 10px; }
+        
+        .upload-btn { background: none; border: none; font-size: 1.3rem; cursor: pointer; padding: 5px; color: #6b7280; display: flex; align-items: center; justify-content: center; transition: color 0.2s; }
+        .upload-btn:hover { color: var(--text-main); }
+        .send-btn { background: var(--accent-color); color: white; border: none; padding: 10px 20px; border-radius: 10px; cursor: pointer; font-weight: 600; font-family: inherit; }
+    </style>
+</head>
+<body>
+
+    <div id="authScreen" class="auth-container">
+        <div class="auth-box">
+            <h2 id="authTitle">Iniciar Sesión</h2>
+            <input type="text" id="authUser" placeholder="Usuario">
+            <input type="password" id="authPass" placeholder="Contraseña">
+            <button id="authBtn" onclick="handleAuth()">Continuar</button>
+            <p id="authToggle" onclick="toggleAuthMode()">¿No tienes cuenta? Regístrate</p>
+        </div>
+    </div>
+
+    <div id="appScreen" class="app-container">
+        <div class="sidebar">
+            <button class="new-chat-btn" onclick="startNewChat()">+ Nuevo chat</button>
+            
+            <div class="sidebar-menu">
+                <div class="menu-tab active" onclick="switchSection('chats')">💬 Conversaciones</div>
+                <div class="menu-tab" onclick="switchSection('extensions')">🧩 Extensiones</div>
+                <div class="menu-tab" onclick="switchSection('config')">⚙️ Configuración</div>
+            </div>
+
+            <div id="panel-chats" class="section-panel active">
+                <div class="history-title">Recientes</div>
+                <div id="chatHistoryList"></div>
+            </div>
+
+            <div id="panel-extensions" class="section-panel">
+                <div class="history-title">Complementos IA</div>
+                <div class="ext-card">
+                    <h4>Luau Autocomplete</h4>
+                    <p>Mejora la predicción y el autocompletado de scripts para Roblox Studio.</p>
+                    <button class="ext-btn" onclick="toggleExt(this)">Instalar</button>
+                </div>
+                <div class="ext-card">
+                    <h4>DataStore Debugger</h4>
+                    <p>Herramientas avanzadas para auditar errores en almacenamiento persistente.</p>
+                    <button class="ext-btn" onclick="toggleExt(this)">Instalar</button>
+                </div>
+            </div>
+
+            <div id="panel-config" class="section-panel">
+                <div class="history-title">Parámetros IA</div>
+                <div class="config-group">
+                    <label>Creatividad (Temperature)</label>
+                    <select id="configTemp">
+                        <option value="0.3">Preciso / Técnico</option>
+                        <option value="0.6" selected>Balanceado</option>
+                        <option value="0.9">Creativo / Ideas</option>
+                    </select>
+                </div>
+
+                <div class="config-group">
+                    <label>Tema de Interfaz</label>
+                    <select id="themeSelect" onchange="changeSystemTheme()">
+                        <option value="light" selected>Modo Claro</option>
+                        <option value="dark">Modo Oscuro</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="user-info">
+                <span id="displayUsername" style="font-weight:600; color: #4b5563;">@usuario</span>
+                <button class="logout-btn" onclick="logout()">Salir</button>
+            </div>
+        </div>
+
+        <div class="main-content">
+            <div class="header">
+                <div class="dot"></div>
+                <span>AuraLuau AI Pro</span>
+            </div>
+            <div class="messages-container" id="chatMessages"></div>
+            
+            <div class="input-container">
+                <div class="preview-box" id="imagePreviewContainer">
+                    <img id="imagePreview" src="" alt="Vista previa">
+                    <span class="close-preview" onclick="clearSelectedImage()">×</span>
+                </div>
+                
+                <div class="input-box">
+                    <input type="file" id="imageInput" accept="image/*" style="display: none;" onchange="previewImage(this)">
+                    <button class="upload-btn" onclick="document.getElementById('imageInput').click()" title="Subir error de Roblox Studio">📎</button>
+                    
+                    <input type="text" id="userInput" placeholder="Pregúntale algo a AuraLuau o pega una captura aquí..." autocomplete="off">
+                    <button class="send-btn" id="sendBtn" onclick="sendMessage()">Enviar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+<script>
+    let isLoginMode = true;
+    let currentUser = null;
+    let currentChatId = null;
+    let conversations = {};
+    let activeBase64Image = null;
+
+    window.onload = function() {
+        const savedUser = localStorage.getItem('active_session_user');
+        if (savedUser) { login(savedUser); }
+        
+        // EVENTO CLAVE: Escucha cuando el usuario pega algo con Ctrl+V en la página
+        document.addEventListener('paste', handleClipboardPaste);
+    };
+
+    function toggleAuthMode() {
+        isLoginMode = !isLoginMode;
+        document.getElementById('authTitle').innerText = isLoginMode ? "Iniciar Sesión" : "Crear Cuenta";
+        document.getElementById('authToggle').innerText = isLoginMode ? "¿No tienes cuenta? Regístrate" : "¿Ya tienes cuenta? Inicia sesión";
+        document.getElementById('authBtn').innerText = isLoginMode ? "Continuar" : "Registrar";
+    }
+
+    function handleAuth() {
+        const user = document.getElementById('authUser').value.trim();
+        const pass = document.getElementById('authPass').value.trim();
+        if(!user || !pass) return alert("Por favor rellena los campos.");
+        let users = JSON.parse(localStorage.getItem('terminal_users')) || {};
+
+        if (isLoginMode) {
+            if (users[user] && users[user] === pass) { 
+                localStorage.setItem('active_session_user', user);
+                login(user); 
+            } else { alert("Datos incorrectos."); }
+        } else {
+            if (users[user]) { alert("Este usuario ya existe."); } 
+            else {
+                users[user] = pass;
+                localStorage.setItem('terminal_users', JSON.stringify(users));
+                alert("¡Cuenta creada con éxito!");
+                toggleAuthMode();
+            }
+        }
+    }
+
+    function login(username) {
+        currentUser = username;
+        document.getElementById('displayUsername').innerText = `@${username}`;
+        document.getElementById('authScreen').style.display = 'none';
+        document.getElementById('appScreen').style.display = 'flex';
+        conversations = JSON.parse(localStorage.getItem(`chats_${currentUser}`)) || {};
+        renderHistory();
+        startNewChat();
+    }
+
+    function logout() {
+        localStorage.removeItem('active_session_user');
+        currentUser = null;
+        window.location.reload();
+    }
+
+    function switchSection(section) {
+        document.querySelectorAll('.menu-tab').forEach(tab => tab.classList.remove('active'));
+        document.querySelectorAll('.section-panel').forEach(panel => panel.classList.remove('active'));
+        
+        event.currentTarget.classList.add('active');
+        document.getElementById(`panel-${section}`).classList.add('active');
+    }
+
+    function changeSystemTheme() {
+        const theme = document.getElementById('themeSelect').value;
+        if(theme === 'dark') {
+            document.documentElement.style.setProperty('--bg-sidebar', '#0e1013');
+            document.documentElement.style.setProperty('--bg-chat', '#17191f');
+            document.documentElement.style.setProperty('--text-main', '#00ff66');
+            document.documentElement.style.setProperty('--msg-ai', '#090a0c');
+            document.documentElement.style.setProperty('--border-color', '#1f242d');
+        } else {
+            document.documentElement.style.setProperty('--bg-sidebar', '#f8f9fa');
+            document.documentElement.style.setProperty('--bg-chat', '#ffffff');
+            document.documentElement.style.setProperty('--text-main', '#1f2937');
+            document.documentElement.style.setProperty('--msg-ai', '#f3f4f6');
+            document.documentElement.style.setProperty('--border-color', '#e5e7eb');
+        }
+    }
+
+    function toggleExt(btn) {
+        if(btn.classList.contains('installed')) {
+            btn.classList.remove('installed');
+            btn.innerText = "Instalar";
+        } else {
+            btn.classList.add('installed');
+            btn.innerText = "✓ Activo";
+        }
+    }
+
+    function startNewChat() {
+        currentChatId = 'chat_' + Date.now();
+        document.getElementById('chatMessages').innerHTML = '';
+        rawAppend("¡Hola! Dime qué necesitas programar o pega una captura de pantalla de tu error para corregirlo de inmediato.", 'ai');
+        renderHistory();
+    }
+
+    function loadChat(id) {
+        currentChatId = id;
+        document.getElementById('chatMessages').innerHTML = '';
+        conversations[id].messages.forEach(msg => { rawAppend(msg.text, msg.sender); });
+        renderHistory();
+    }
+
+    function renderHistory() {
+        const list = document.getElementById('chatHistoryList');
+        list.innerHTML = '';
+        Object.keys(conversations).sort((a,b) => b.split('_')[1] - a.split('_')[1]).forEach(id => {
+            const item = document.createElement('div');
+            item.classList.add('history-item');
+            if(id === currentChatId) item.classList.add('active');
+            item.innerText = conversations[id].title;
+            item.onclick = () => loadChat(id);
+            list.appendChild(item);
+        });
+    }
+
+    // --- MANEJO DE ARCHIVOS E IMÁGENES SELECTOR ---
+    function previewImage(input) {
+        const file = input.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            activeBase64Image = e.target.result;
+            document.getElementById('imagePreview').src = activeBase64Image;
+            document.getElementById('imagePreviewContainer').style.display = 'flex';
+        };
+        reader.readAsDataURL(file);
+    }
+
+    // --- LOGICA PARA PERMITIR PEGAR CAPTURAS DIRECTAMENTE CON CTRL+V ---
+    function handleClipboardPaste(e) {
+        const items = (e.clipboardData || e.originalEvent.clipboardData).items;
+        for (let i = 0; i < items.length; i++) {
+            if (items[i].type.indexOf('image') !== -1) {
+                const blob = items[i].getAsFile();
+                const reader = new FileReader();
+                reader.onload = function(event) {
+                    activeBase64Image = event.target.result;
+                    document.getElementById('imagePreview').src = activeBase64Image;
+                    document.getElementById('imagePreviewContainer').style.display = 'flex';
+                };
+                reader.readAsDataURL(blob);
+                break;
+            }
+        }
+    }
+
+    function clearSelectedImage() {
+        activeBase64Image = null;
+        document.getElementById('imageInput').value = "";
+        document.getElementById('imagePreviewContainer').style.display = 'none';
+        document.getElementById('imagePreview').src = "";
+    }
+
+    async function sendMessage() {
+        const userInputEl = document.getElementById('userInput');
+        const text = userInputEl.value.trim();
+        if (!text && !activeBase64Image) return;
+
+        if (!conversations[currentChatId]) {
+            conversations[currentChatId] = { title: text || "Auditoría de Imagen", messages: [] };
+        }
+
+        let textoVisualUser = text;
+        if (activeBase64Image && !text) {
+            textoVisualUser = "🖼️ [Envió captura de pantalla para auditar error]";
+        }
+
+        rawAppend(textoVisualUser, 'user');
+        userInputEl.value = '';
+
+        const loading = rawAppend('AuraLuau está analizando el caso...', 'ai');
+        const loadingMsgDiv = loading.querySelector('.msg');
+        loadingMsgDiv.classList.add('loading-blink');
+
+        const memory = localStorage.getItem(`memory_${currentUser}`) || "No hay datos previos.";
+        const currentTemp = document.getElementById('configTemp').value;
+        
+        const imageToSend = activeBase64Image;
+        clearSelectedImage();
+
+        try {
+            const res = await fetch('/api/chat', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ 
+                    message: text, 
+                    memory: memory, 
+                    username: currentUser, 
+                    temperature: parseFloat(currentTemp),
+                    image: imageToSend 
+                })
+            });
+            const data = await res.json();
+            
+            loadingMsgDiv.classList.remove('loading-blink');
+            const aiResponse = data.response || 'Error al procesar la solicitud.';
+            
+            loadingMsgDiv.innerHTML = marked.parse(aiResponse);
+            loadingMsgDiv.querySelectorAll('pre code').forEach((el) => { hljs.highlightElement(el); });
+
+            const luaRegex = /```lua\s*([\s\S]*?)\s*```/g;
+            let match;
+            let totalPureCode = "";
+            let finalScriptName = "FixedScript";
+            let finalScriptType = "Script";
+            let tieneContenido = false;
+
+            while ((match = luaRegex.exec(aiResponse)) !== null) {
+                const pureCodeBlock = match[1];
+                tieneContenido = true;
+
+                const nameMatch = /--\s*NAME:\s*([a-zA-Z0-9_]+)/.exec(pureCodeBlock);
+                if (nameMatch && nameMatch[1]) finalScriptName = nameMatch[1].trim();
+
+                const typeMatch = /--\s*TYPE:\s*([a-zA-Z0-9_]+)/.exec(pureCodeBlock);
+                if (typeMatch && typeMatch[1]) finalScriptType = typeMatch[1].trim();
+
+                totalPureCode += pureCodeBlock + "\n\n";
+            }
+
+            if (tieneContenido) {
+                fetch('/api/store-script', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ source: totalPureCode, scriptName: finalScriptName, type: finalScriptType })
+                }).catch(err => console.error("Error al inyectar código corregido:", err));
+            }
+
+            if (data.updatedMemory) {
+                localStorage.setItem(`memory_${currentUser}`, data.updatedMemory);
+            }
+
+            conversations[currentChatId].messages.push({ text: textoVisualUser, sender: 'user' });
+            conversations[currentChatId].messages.push({ text: aiResponse, sender: 'ai' });
+            localStorage.setItem(`chats_${currentUser}`, JSON.stringify(conversations));
+            renderHistory();
+
+        } catch (error) {
+            loadingMsgDiv.classList.remove('loading-blink');
+            loadingMsgDiv.innerHTML = 'Error crítico de conexión.';
+        }
+    }
+
+    function rawAppend(text, sender) {
+        const wrapper = document.createElement('div');
+        wrapper.classList.add('msg-wrapper', `${sender}-wrapper`);
+        const div = document.createElement('div');
+        div.classList.add('msg', sender);
+        
+        if (sender === 'ai' && !text.includes('está analizando...')) {
+            div.innerHTML = marked.parse(text);
+            div.querySelectorAll('pre code').forEach((el) => { hljs.highlightElement(el); });
+        } else {
+            div.innerText = text;
+        }
+
+        wrapper.appendChild(div);
+        const box = document.getElementById('chatMessages');
+        box.appendChild(wrapper);
+        box.scrollTop = box.scrollHeight;
+        return wrapper;
+    }
+
+    document.getElementById('userInput').addEventListener('keypress', (e) => { if (e.key === 'Enter') sendMessage(); });
+</script>
+</body>
+</html>
